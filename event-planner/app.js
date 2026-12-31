@@ -219,7 +219,7 @@ function itemCard(s, item) {
       item.note ? h('span', { class: 'n' }, item.note) : null,
       item.unsure && h('span', { class: 'w' }, 'Check this time'),
       clashes && clashes.length ? h('span', { class: 'w' }, `Overlaps with ${clashes.map(c => c.title).join(', ')}`) : null),
-    item.cat === 'lesson' ? h('span', { class: `badge ${item.pick}` }, item.pick === 'going' ? 'Confirmed' : 'Not confirmed') : h('div', { class: 'picks' }, btn('maybe', 'mb', 'star', 'Maybe'), btn('going', 'go', 'check', 'Going')));
+    item.cat === 'lesson' ? null : h('div', { class: 'picks' }, btn('maybe', 'mb', 'star', 'Maybe'), btn('going', 'go', 'check', 'Going')));
 }
 
 function timeline(s, items, gaps) {
@@ -302,24 +302,20 @@ function minePage(s, days, picked) {
 }
 
 /* ---------- Private lessons ---------- */
-const money = n => '$' + (Number.isInteger(n) ? n : n.toFixed(2));
-
 function lessonsPage(s, days) {
   const lessons = lessonsOf(s), timed = lessons.filter(l => l.start !== null), loose = lessons.filter(l => l.start === null);
-  const total = lessons.reduce((n, l) => n + (l.price ?? 0), 0), owed = lessons.reduce((n, l) => n + (l.paid ? 0 : l.price ?? 0), 0);
   const lessonDays = [...new Set([...days, ...timed.map(dayKey)])];
   return [
-    h('div', { class: 'lead' }, h('button', { class: 'btn main wide', onclick: () => lessonSheet() }, 'Add a private lesson'),
-      total ? h('p', { class: 'soft small' }, `${money(total)} in lessons, ${owed ? `${money(owed)} still to collect` : 'all paid'}`) : null),
+    h('div', { class: 'lead' }, h('button', { class: 'btn main wide', onclick: () => lessonSheet() }, 'Add a private lesson')),
     loose.length ? [h('h2', { class: 'dayhead' }, 'Still to schedule'), h('div', { class: 'stack loose' }, loose.map(l => itemCard(s, l)))] : [],
     lessonDays.flatMap(d => { const list = timed.filter(l => dayKey(l) === d); return list.length ? [h('h2', { class: 'dayhead' }, dayName(d, true)), ...timeline(s, list)] : []; }),
-    lessons.length ? [] : h('p', { class: 'soft' }, 'Keep track of the private lessons you’re teaching: who, when, where and who has paid. Lessons with a time also show in My plan.'),
+    lessons.length ? [] : h('p', { class: 'soft' }, 'Keep track of the private lessons you’re teaching: who, when and where. Lessons with a time also show in My plan.'),
   ].flat(3);
 }
 
 function lessonSheet(lesson) {
   const s = current(), isNew = !lesson;
-  const l = lesson ?? { student: '', date: null, day: '', start: null, end: null, room: '', price: null, paid: false, pick: 'maybe', note: '' };
+  const l = lesson ?? { student: '', date: null, day: '', start: null, end: null, room: '', details: [], pick: 'going', note: '' };
   sheet(close => {
     const days = [...new Set([...daysOf(s), ...(isNew || l.start === null ? [] : [dayKey(l)])])];
     const len = l.start !== null && l.end !== null ? l.end - l.start : l.length ?? 45;
@@ -331,8 +327,6 @@ function lessonSheet(lesson) {
       start: h('input', { type: 'time', value: toInput(l.start) }),
       len: h('select', null, [...new Set([30, 45, 60, 90, len])].sort((a, b) => a - b).map(n => h('option', { value: n, selected: n === len }, dur(n)))),
       room: h('input', { value: l.room, list: 'rooms', autocomplete: 'off' }),
-      price: h('input', { type: 'number', inputmode: 'decimal', min: 0, step: 'any', value: l.price ?? '' }),
-      paid: h('input', { type: 'checkbox', checked: l.paid }), sure: h('input', { type: 'checkbox', checked: l.pick === 'going' }),
       note: h('textarea', { rows: 2, value: l.note ?? '', placeholder: 'What to work on, their level, how to reach them…' }),
     };
     const when = () => {
@@ -359,9 +353,7 @@ function lessonSheet(lesson) {
       if (!student) return f.student.focus();
       const { start, end } = when();
       if (peer) Object.assign(l, { date: peer.date, day: peer.day });
-      const price = parseFloat(f.price.value);
-      Object.assign(l, { student, title: `Private lesson: ${student}`, start, end, length: +f.len.value, sort: start ?? 0, room: f.room.value.trim(), price: price >= 0 ? price : null, paid: f.paid.checked, pick: f.sure.checked ? 'going' : 'maybe', note: f.note.value.trim(), cat: 'lesson', tags: [] });
-      l.details = l.price === null ? [] : [`${money(l.price)}${l.paid ? ', paid' : ''}`];
+      Object.assign(l, { student, title: `Private lesson: ${student}`, start, end, length: +f.len.value, sort: start ?? 0, room: f.room.value.trim(), note: f.note.value.trim(), cat: 'lesson', tags: [] });
       if (isNew) lessonsOf(s).push(Object.assign(l, { id: uid() }));
       save(); render(); close();
     };
@@ -369,8 +361,7 @@ function lessonSheet(lesson) {
       listOf('rooms', [...new Set(s.items.flatMap(i => i.room.split(' + ')))].filter(Boolean)),
       h('label', { class: 'f' }, 'Student', f.student), h('label', { class: 'f' }, 'Day', f.day),
       h('div', { class: 'row' }, h('label', { class: 'f' }, 'Starts', f.start), h('label', { class: 'f' }, 'Length', f.len)), hints,
-      h('label', { class: 'f' }, 'Where', f.room), h('label', { class: 'f' }, 'Price ($)', f.price),
-      h('label', { class: 'tick' }, f.sure, 'Confirmed with the student'), h('label', { class: 'tick' }, f.paid, 'They’ve paid'),
+      h('label', { class: 'f' }, 'Where', f.room),
       h('label', { class: 'f' }, 'My note', f.note),
       h('button', { class: 'btn main' }, isNew ? 'Add lesson' : 'Save changes'),
       isNew ? null : h('button', { type: 'button', class: 'btn danger', onclick: () => { if (confirm(`Remove the lesson with ${l.student}?`)) { s.lessons = s.lessons.filter(x => x !== l); save(); render(); close(); } } }, 'Remove lesson'));
@@ -452,7 +443,7 @@ export function toICS(s, items) {
   const stamp = new Date().toISOString().replace(/[-:]|\.\d+/g, '');
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Event Planner//EN', ...items.flatMap(i => [
     'BEGIN:VEVENT', `UID:${i.id}@event-planner`, `DTSTAMP:${stamp}`, `DTSTART:${at(i.date, i.start)}`, `DTEND:${at(i.date, i.end ?? i.start + 30)}`,
-    `SUMMARY:${esc((i.pick !== 'maybe' ? '' : i.cat === 'lesson' ? 'Not confirmed: ' : 'Maybe: ') + i.title)}`, `LOCATION:${esc(i.room)}`, `DESCRIPTION:${esc([...i.details, i.note, s.name].filter(Boolean).join('\n'))}`,
+    `SUMMARY:${esc((i.pick === 'maybe' ? 'Maybe: ' : '') + i.title)}`, `LOCATION:${esc(i.room)}`, `DESCRIPTION:${esc([...i.details, i.note, s.name].filter(Boolean).join('\n'))}`,
     'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:-PT10M', `DESCRIPTION:${esc(i.title)}`, 'END:VALARM', 'END:VEVENT']), 'END:VCALENDAR'];
   return lines.map(fold).join('\r\n') + '\r\n';
 }

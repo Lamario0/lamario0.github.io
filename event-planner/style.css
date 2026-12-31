@@ -96,11 +96,7 @@ input:not([type=file]):not([type=checkbox]), select, textarea { width: 100%; min
 /* Private lessons */
 .lead { padding: 16px 0 12px; display: grid; gap: 10px; }
 .stack.loose { margin-top: 12px; }
-.badge { align-self: center; margin-right: 12px; font-size: .8rem; font-weight: 650; color: var(--maybe); max-width: 80px; text-align: right; }
-.badge.going { color: var(--go); }
 .hints { display: grid; gap: 4px; }
-.tick { display: flex; align-items: center; gap: 12px; min-height: 44px; }
-.tick input { width: 24px; height: 24px; accent-color: var(--act); }
 
 /* Bottom sheets */
 dialog { width: 100%; max-width: 680px; max-height: 92dvh; margin: auto auto 0; border: 0; border-radius: 20px 20px 0 0; padding: 20px 16px calc(20px + env(safe-area-inset-bottom)); background: var(--bg); color: var(--ink); overflow-y: auto; }
