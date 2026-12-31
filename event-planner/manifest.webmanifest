@@ -1,8 +1,8 @@
 {
-  "name": "Lineup",
-  "short_name": "Lineup",
+  "name": "Event Planner",
+  "short_name": "Event Planner",
   "description": "Turn a crowded event schedule into just the parts you want to go to.",
-  "id": "/lineup/",
+  "id": "/event-planner/",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

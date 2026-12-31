@@ -1,4 +1,4 @@
-// Run: node --test lineup/tests/
+// Run: node --test event-planner/tests/
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseTime, parseDay, resolveDate, gridToItems, textToItems } from '../parse.js';

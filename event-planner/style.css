@@ -3,14 +3,14 @@
   --bg: #f3f4f8; --card: #fff; --ink: #1a1d2e; --soft: #5b6078; --line: #dcdfe9;
   --go: #0b7a5a; --go-ink: #fff; --go-bg: #dff3ea; --maybe: #a85b00; --maybe-ink: #fff; --maybe-bg: #fdeed8;
   --act: #3440c4; --act-ink: #fff; --warn: #b3261e;
-  --workshop: #3f6fe0; --comp: #c9962a; --social: #b8489a; --info: #7b8096; --other: #3f9a9a; --filler: #b9bdcc;
+  --workshop: #3f6fe0; --comp: #c9962a; --social: #b8489a; --info: #7b8096; --other: #3f9a9a; --filler: #b9bdcc; --lesson: #7a4fd0;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #12141f; --card: #1c1f2e; --ink: #eceef8; --soft: #a2a8c0; --line: #30354a;
     --go: #4fd0a2; --go-ink: #06251b; --go-bg: #16352f; --maybe: #f2ad55; --maybe-ink: #2b1700; --maybe-bg: #3a2c1c;
     --act: #a3acff; --act-ink: #12141f; --warn: #ff9d94;
-    --workshop: #7d9ffa; --comp: #e5bd5c; --social: #e487c9; --info: #8f95ad; --other: #67c4c4; --filler: #4a5068;
+    --workshop: #7d9ffa; --comp: #e5bd5c; --social: #e487c9; --info: #8f95ad; --other: #67c4c4; --filler: #4a5068; --lesson: #b79bff;
   }
 }
 * { box-sizing: border-box; }
@@ -92,6 +92,18 @@ input:not([type=file]):not([type=checkbox]), select, textarea { width: 100%; min
 .tabs { position: fixed; inset: auto 0 0; z-index: 6; display: flex; justify-content: center; background: var(--card); border-top: 1px solid var(--line); padding: 6px 16px calc(6px + env(safe-area-inset-bottom)); }
 .tabs button { flex: 1; max-width: 320px; min-height: 50px; border: 0; background: none; border-radius: 12px; font-weight: 650; color: var(--soft); }
 .tabs button[aria-current=page] { background: var(--bg); color: var(--ink); }
+
+/* Private lessons */
+.lead { padding-top: 16px; display: grid; gap: 10px; }
+.stack.loose { margin-top: 12px; }
+.windows { display: grid; gap: 8px; margin-top: 14px; }
+.windows h3 { font-size: 1rem; }
+.windows .way { min-height: 56px; }
+.badge { align-self: center; margin-right: 12px; font-size: .8rem; font-weight: 650; color: var(--maybe); max-width: 80px; text-align: right; }
+.badge.going { color: var(--go); }
+.hints { display: grid; gap: 4px; }
+.tick { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+.tick input { width: 24px; height: 24px; accent-color: var(--act); }
 
 /* Bottom sheets */
 dialog { width: 100%; max-width: 680px; max-height: 92dvh; margin: auto auto 0; border: 0; border-radius: 20px 20px 0 0; padding: 20px 16px calc(20px + env(safe-area-inset-bottom)); background: var(--bg); color: var(--ink); overflow-y: auto; }
