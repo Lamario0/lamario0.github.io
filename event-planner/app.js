@@ -1,6 +1,6 @@
 import { importFiles, importLink, importPaste, NeedsRelay } from './import.js';
 import { categorize } from './parse.js';
-import { freeWindows, roomsFor, teachersIn, teacherBusy } from './lessons.js';
+import { teachersIn, teacherBusy } from './lessons.js';
 
 /* ---------- State ---------- */
 const KEY = 'event-planner.v1';
@@ -308,32 +308,24 @@ const money = n => '$' + (Number.isInteger(n) ? n : n.toFixed(2));
 function lessonsPage(s, days) {
   const lessons = lessonsOf(s), timed = lessons.filter(l => l.start !== null), loose = lessons.filter(l => l.start === null);
   const total = lessons.reduce((n, l) => n + (l.price ?? 0), 0), owed = lessons.reduce((n, l) => n + (l.paid ? 0 : l.price ?? 0), 0);
-  // Maybes don't block a slot; anything you're going to, and every lesson, does.
-  const busy = planOf(s).filter(i => i.pick === 'going' || i.cat === 'lesson');
-  const open = days.filter(d => !(minutesInto(d) >= 1740) || days.every(x => minutesInto(x) >= 1740))
-    .map(d => ({ d, list: freeWindows(s.items, d, busy) })).filter(x => x.list.length);
   const lessonDays = [...new Set([...days, ...timed.map(dayKey)])];
   return [
     h('div', { class: 'lead' }, h('button', { class: 'btn main wide', onclick: () => lessonSheet() }, 'Add a private lesson'),
       total ? h('p', { class: 'soft small' }, `${money(total)} in lessons, ${owed ? `${money(owed)} still to pay` : 'all paid'}`) : null),
     loose.length ? [h('h2', { class: 'dayhead' }, 'Still to schedule'), h('div', { class: 'stack loose' }, loose.map(l => itemCard(s, l)))] : [],
     lessonDays.flatMap(d => { const list = timed.filter(l => dayKey(l) === d); return list.length ? [h('h2', { class: 'dayhead' }, dayName(d, true)), ...timeline(s, list)] : []; }),
-    h('h2', { class: 'dayhead' }, 'When you could fit one in'),
-    open.length ? [h('p', { class: 'soft small' }, 'Rooms are open for private lessons and nothing you’re going to is in the way. Tap a time to use it.'),
-      open.map(({ d, list }) => h('section', { class: 'windows' }, h('h3', null, dayName(d, true)), list.map(w =>
-        h('button', { class: 'way', onclick: () => lessonSheet(null, { day: d, start: w.start }) }, h('span', null, h('b', null, `${time(w.start)} – ${time(w.end)}`), h('span', { class: 'soft small' }, w.rooms.join(', '))), h('span', { class: 'soft small' }, dur(w.end - w.start))))))]
-      : h('p', { class: 'soft' }, s.items.some(i => i.cat === 'filler' && /private/i.test(i.title)) ? 'No open times are left around your plan.' : 'This schedule doesn’t say when rooms are open for private lessons. You can still add lessons at any time you’ve agreed.'),
+    lessons.length ? [] : h('p', { class: 'soft' }, 'Keep track of your private lessons here: who with, when, where and what you owe. Lessons with a time also show in My plan.'),
   ].flat(3);
 }
 
-function lessonSheet(lesson, preset = {}) {
+function lessonSheet(lesson) {
   const s = current(), isNew = !lesson;
-  const l = lesson ?? { teacher: '', date: null, day: '', start: preset.start ?? null, end: preset.start !== undefined ? preset.start + 45 : null, room: '', price: null, paid: false, pick: 'maybe', note: '' };
+  const l = lesson ?? { teacher: '', date: null, day: '', start: null, end: null, room: '', price: null, paid: false, pick: 'maybe', note: '' };
   sheet(close => {
     const days = [...new Set([...daysOf(s), ...(isNew || l.start === null ? [] : [dayKey(l)])])];
     const len = l.start !== null && l.end !== null ? l.end - l.start : l.length ?? 45;
     const listOf = (id, opts) => h('datalist', { id }, opts.map(o => h('option', { value: o })));
-    const chosen = preset.day ?? (isNew ? view.day : dayKey(l));
+    const chosen = isNew ? view.day : dayKey(l);
     const f = {
       teacher: h('input', { value: l.teacher, required: true, list: 'teachers', autocomplete: 'off', maxlength: 80 }),
       day: h('select', null, days.map(d => h('option', { value: d, selected: d === chosen }, dayName(d, true)))),
@@ -358,8 +350,6 @@ function lessonSheet(lesson, preset = {}) {
         const me = { date: s.items.find(i => dayKey(i) === day)?.date ?? (dayKey(l) === day ? l.date : null), day, start, end };
         for (const o of planOf(s)) if (o !== lesson && clash(o, me)) out.push(h('p', { class: 'err small' }, `Overlaps with ${o.title} in your plan`));
         for (const o of teacherBusy(s.items, f.teacher.value, day, start, end)) out.push(h('p', { class: 'err small' }, `${f.teacher.value.trim()} is on the schedule then: ${o.title}`));
-        const rooms = roomsFor(s.items, day, start, end);
-        if (rooms.length) out.push(h('p', { class: 'soft small' }, `Open for lessons then: ${rooms.join(', ')}`));
       }
       hints.replaceChildren(...out);
     };

@@ -96,9 +96,6 @@ input:not([type=file]):not([type=checkbox]), select, textarea { width: 100%; min
 /* Private lessons */
 .lead { padding-top: 16px; display: grid; gap: 10px; }
 .stack.loose { margin-top: 12px; }
-.windows { display: grid; gap: 8px; margin-top: 14px; }
-.windows h3 { font-size: 1rem; }
-.windows .way { min-height: 56px; }
 .badge { align-self: center; margin-right: 12px; font-size: .8rem; font-weight: 650; color: var(--maybe); max-width: 80px; text-align: right; }
 .badge.going { color: var(--go); }
 .hints { display: grid; gap: 4px; }
