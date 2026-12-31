@@ -94,7 +94,7 @@ input:not([type=file]):not([type=checkbox]), select, textarea { width: 100%; min
 .tabs button[aria-current=page] { background: var(--bg); color: var(--ink); }
 
 /* Private lessons */
-.lead { padding-top: 16px; display: grid; gap: 10px; }
+.lead { padding: 16px 0 12px; display: grid; gap: 10px; }
 .stack.loose { margin-top: 12px; }
 .badge { align-self: center; margin-right: 12px; font-size: .8rem; font-weight: 650; color: var(--maybe); max-width: 80px; text-align: right; }
 .badge.going { color: var(--go); }
