@@ -1,6 +1,5 @@
 import { importFiles, importLink, importPaste, NeedsRelay } from './import.js';
 import { categorize } from './parse.js';
-import { teachersIn, teacherBusy } from './lessons.js';
 
 /* ---------- State ---------- */
 const KEY = 'event-planner.v1';
@@ -311,30 +310,30 @@ function lessonsPage(s, days) {
   const lessonDays = [...new Set([...days, ...timed.map(dayKey)])];
   return [
     h('div', { class: 'lead' }, h('button', { class: 'btn main wide', onclick: () => lessonSheet() }, 'Add a private lesson'),
-      total ? h('p', { class: 'soft small' }, `${money(total)} in lessons, ${owed ? `${money(owed)} still to pay` : 'all paid'}`) : null),
+      total ? h('p', { class: 'soft small' }, `${money(total)} in lessons, ${owed ? `${money(owed)} still to collect` : 'all paid'}`) : null),
     loose.length ? [h('h2', { class: 'dayhead' }, 'Still to schedule'), h('div', { class: 'stack loose' }, loose.map(l => itemCard(s, l)))] : [],
     lessonDays.flatMap(d => { const list = timed.filter(l => dayKey(l) === d); return list.length ? [h('h2', { class: 'dayhead' }, dayName(d, true)), ...timeline(s, list)] : []; }),
-    lessons.length ? [] : h('p', { class: 'soft' }, 'Keep track of your private lessons here: who with, when, where and what you owe. Lessons with a time also show in My plan.'),
+    lessons.length ? [] : h('p', { class: 'soft' }, 'Keep track of the private lessons you’re teaching: who, when, where and who has paid. Lessons with a time also show in My plan.'),
   ].flat(3);
 }
 
 function lessonSheet(lesson) {
   const s = current(), isNew = !lesson;
-  const l = lesson ?? { teacher: '', date: null, day: '', start: null, end: null, room: '', price: null, paid: false, pick: 'maybe', note: '' };
+  const l = lesson ?? { student: '', date: null, day: '', start: null, end: null, room: '', price: null, paid: false, pick: 'maybe', note: '' };
   sheet(close => {
     const days = [...new Set([...daysOf(s), ...(isNew || l.start === null ? [] : [dayKey(l)])])];
     const len = l.start !== null && l.end !== null ? l.end - l.start : l.length ?? 45;
     const listOf = (id, opts) => h('datalist', { id }, opts.map(o => h('option', { value: o })));
     const chosen = isNew ? view.day : dayKey(l);
     const f = {
-      teacher: h('input', { value: l.teacher, required: true, list: 'teachers', autocomplete: 'off', maxlength: 80 }),
+      student: h('input', { value: l.student, required: true, autocomplete: 'off', maxlength: 80 }),
       day: h('select', null, days.map(d => h('option', { value: d, selected: d === chosen }, dayName(d, true)))),
       start: h('input', { type: 'time', value: toInput(l.start) }),
       len: h('select', null, [...new Set([30, 45, 60, 90, len])].sort((a, b) => a - b).map(n => h('option', { value: n, selected: n === len }, dur(n)))),
       room: h('input', { value: l.room, list: 'rooms', autocomplete: 'off' }),
       price: h('input', { type: 'number', inputmode: 'decimal', min: 0, step: 'any', value: l.price ?? '' }),
       paid: h('input', { type: 'checkbox', checked: l.paid }), sure: h('input', { type: 'checkbox', checked: l.pick === 'going' }),
-      note: h('textarea', { rows: 2, value: l.note ?? '', placeholder: 'What to work on, how to reach them…' }),
+      note: h('textarea', { rows: 2, value: l.note ?? '', placeholder: 'What to work on, their level, how to reach them…' }),
     };
     const when = () => {
       let start = fromInput(f.start.value);
@@ -349,33 +348,32 @@ function lessonSheet(lesson) {
       else {
         const me = { date: s.items.find(i => dayKey(i) === day)?.date ?? (dayKey(l) === day ? l.date : null), day, start, end };
         for (const o of planOf(s)) if (o !== lesson && clash(o, me)) out.push(h('p', { class: 'err small' }, `Overlaps with ${o.title} in your plan`));
-        for (const o of teacherBusy(s.items, f.teacher.value, day, start, end)) out.push(h('p', { class: 'err small' }, `${f.teacher.value.trim()} is on the schedule then: ${o.title}`));
       }
       hints.replaceChildren(...out);
     };
-    for (const k of ['teacher', 'day', 'start', 'len']) f[k].addEventListener('input', check);
+    for (const k of ['day', 'start', 'len']) f[k].addEventListener('input', check);
     check();
     const submit = e => {
       e.preventDefault();
-      const peer = s.items.find(i => dayKey(i) === f.day.value), teacher = f.teacher.value.trim();
-      if (!teacher) return f.teacher.focus();
+      const peer = s.items.find(i => dayKey(i) === f.day.value), student = f.student.value.trim();
+      if (!student) return f.student.focus();
       const { start, end } = when();
       if (peer) Object.assign(l, { date: peer.date, day: peer.day });
       const price = parseFloat(f.price.value);
-      Object.assign(l, { teacher, title: `Private lesson: ${teacher}`, start, end, length: +f.len.value, sort: start ?? 0, room: f.room.value.trim(), price: price >= 0 ? price : null, paid: f.paid.checked, pick: f.sure.checked ? 'going' : 'maybe', note: f.note.value.trim(), cat: 'lesson', tags: [] });
+      Object.assign(l, { student, title: `Private lesson: ${student}`, start, end, length: +f.len.value, sort: start ?? 0, room: f.room.value.trim(), price: price >= 0 ? price : null, paid: f.paid.checked, pick: f.sure.checked ? 'going' : 'maybe', note: f.note.value.trim(), cat: 'lesson', tags: [] });
       l.details = l.price === null ? [] : [`${money(l.price)}${l.paid ? ', paid' : ''}`];
       if (isNew) lessonsOf(s).push(Object.assign(l, { id: uid() }));
       save(); render(); close();
     };
     return h('form', { class: 'sheet', onsubmit: submit }, head(isNew ? 'Add a private lesson' : 'Private lesson', close),
-      listOf('teachers', teachersIn(s.items)), listOf('rooms', [...new Set(s.items.flatMap(i => i.room.split(' + ')))].filter(Boolean)),
-      h('label', { class: 'f' }, 'Teacher', f.teacher), h('label', { class: 'f' }, 'Day', f.day),
+      listOf('rooms', [...new Set(s.items.flatMap(i => i.room.split(' + ')))].filter(Boolean)),
+      h('label', { class: 'f' }, 'Student', f.student), h('label', { class: 'f' }, 'Day', f.day),
       h('div', { class: 'row' }, h('label', { class: 'f' }, 'Starts', f.start), h('label', { class: 'f' }, 'Length', f.len)), hints,
       h('label', { class: 'f' }, 'Where', f.room), h('label', { class: 'f' }, 'Price ($)', f.price),
-      h('label', { class: 'tick' }, f.sure, 'Confirmed with the teacher'), h('label', { class: 'tick' }, f.paid, 'Paid'),
+      h('label', { class: 'tick' }, f.sure, 'Confirmed with the student'), h('label', { class: 'tick' }, f.paid, 'They’ve paid'),
       h('label', { class: 'f' }, 'My note', f.note),
       h('button', { class: 'btn main' }, isNew ? 'Add lesson' : 'Save changes'),
-      isNew ? null : h('button', { type: 'button', class: 'btn danger', onclick: () => { if (confirm(`Remove your lesson with ${l.teacher}?`)) { s.lessons = s.lessons.filter(x => x !== l); save(); render(); close(); } } }, 'Remove lesson'));
+      isNew ? null : h('button', { type: 'button', class: 'btn danger', onclick: () => { if (confirm(`Remove the lesson with ${l.student}?`)) { s.lessons = s.lessons.filter(x => x !== l); save(); render(); close(); } } }, 'Remove lesson'));
   });
 }
 
