@@ -473,4 +473,6 @@ if (view.id === undefined) { view.id = null; render(); }
 // Keep "Happening now" fresh without disturbing anything being typed.
 setInterval(() => { if (!document.querySelector('dialog') && document.activeElement?.tagName !== 'INPUT') render(); }, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !document.querySelector('dialog')) render(); });
+// When a new version of the app arrives, switch to it, unless something is open on screen.
+if (navigator.serviceWorker?.controller) navigator.serviceWorker.addEventListener('controllerchange', () => { if (!document.querySelector('dialog')) location.reload(); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

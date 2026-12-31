@@ -87,3 +87,19 @@ test('an unreadable time keeps its events and flags them', () => {
   const items = gridToItems(grid([['Time', 'A'], ['1:00 PM - 2:00 PM', 'One'], ['Z:OO PN', 'Two'], ['3:00 PM - 4:00 PM', 'Three']]));
   assert.deepEqual(items.map(i => [i.title, i.start, !!i.unsure]), [['One', 780, false], ['Two', 840, true], ['Three', 900, false]]);
 });
+
+test('start-time rows, bracketed levels and holiday names', () => {
+  assert.equal(resolveDate(parseDay("Thursday, December 31st (New Year's Eve)"), 2026), '2026-12-31');
+  assert.equal(resolveDate(parseDay("Friday, January 1st (New Year's Day)"), 2026, new Date(2026, 11, 31)), '2027-01-01');
+  assert.equal(T('Midnight Moves & Champagne Grooves'), null);
+  const items = gridToItems(grid([
+    ['Time', 'A', 'B'], ["Thursday, December 31st (New Year's Eve)", '<', '<'],
+    ['10:00 PM', 'Midnight Moves (WCS Level 1)\nPat', 'Ballroom Closed\nEvent Setup'], ['10:30 PM', '^', '^'],
+    ['11:00 PM', 'Ballroom Closed\nBand Rehearsal (11:00 PM - 11:15 PM)', 'Open Dancing'], ['11:30 PM', '^', '^'], ['12:00 AM', '^', '^'],
+  ]), { hintYear: 2026 });
+  assert.equal(gridToItems(grid([['Time', 'A'], ['11:00 PM', 'Open Dancing till 4 AM'], ['11:30 PM', 'X']]))[0].end, 1680);
+  assert.deepEqual(items.map(i => [i.title, i.room, i.start, i.end, i.cat, i.date]), [
+    ['Midnight Moves (WCS Level 1)', 'A', 1320, 1380, 'workshop', '2026-12-31'], ['Ballroom Closed', 'B', 1320, 1380, 'filler', '2026-12-31'],
+    ['Ballroom Closed', 'A', 1380, 1470, 'filler', '2026-12-31'], ['Open Dancing', 'B', 1380, 1470, 'social', '2026-12-31']]);
+  assert.deepEqual(items[0].tags, ['Level 1']);
+});

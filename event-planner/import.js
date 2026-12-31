@@ -1,6 +1,6 @@
 // Gets a schedule from a file, photo, link or pasted content and hands it to the parser.
 import { gridToItems, textToItems, parseDay, yearHint } from './parse.js';
-import { analyse, buildGrid, wordsToLines, splitByGaps, estimateSkew, rotate } from './raster.js';
+import { analyse, buildGrid, wordsToLines, splitByGaps, splitBands, estimateSkew, rotate } from './raster.js';
 
 const lib = f => new URL('./lib/' + f, import.meta.url).href;
 export class NeedsRelay extends Error {}
@@ -124,6 +124,7 @@ async function readPages(pages, ctx, progress) {
         if (split) grid.cells.splice(grid.cells.indexOf(cell), 1, ...split);
         if (needOcr && ++done % 5 === 0) progress(`Reading text… ${Math.round(done / jobs.length * 100)}%`);
       }
+      splitBands(grid, i => withTable[i].a.w, t => !!parseDay(t));
       const all = grid.cells.map(c => c.lines.map(l => l.text).join(' ')).join(' ');
       const items = gridToItems(grid, { ...ctx, ocr: needOcr, hintYear: ctx.hintYear ?? yearHint(all) });
       if (items.length) return items;

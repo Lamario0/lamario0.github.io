@@ -13,7 +13,7 @@ const DAY_RE = '(?:sun(?:day)?|mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(
 const MON_RE = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
 const TIME = String.raw`(?:(noon|midnight)|(\d{1,2})(?:[:.](\d{2}))?\s*([ap])?(?:\.?m\b\.?)?)`;
 const RANGE_RE = new RegExp(String.raw`(?<![\d:/$#])${TIME}\s*(?:-|–|—|~|\bto\b|\buntil\b|\btill?\b)+\s*${TIME}(?![\d:/%])`, 'i');
-const SINGLE_RE = new RegExp(String.raw`(?<![\d:/$#])(?:(noon|midnight)|(\d{1,2})(?:[:.](\d{2}))?\s*([ap])\.?m\b\.?|(\d{1,2}):(\d{2}))(?!\d)`, 'i');
+const SINGLE_RE = new RegExp(String.raw`(?<![\d:\/$#])(?:\b(noon|midnight)\b(?!\s+\p{L})|(\d{1,2})(?:[:.](\d{2}))?\s*([ap])\.?m\b\.?|(\d{1,2}):(\d{2}))(?!\d)`, 'iu');
 
 const clean = s => String(s ?? '').replace(/[\u00a0\s]+/g, ' ').trim();
 
@@ -74,7 +74,8 @@ const DAY_FULL = new RegExp(
 
 /** Recognises text that is only a day heading, e.g. "FRIDAY, OCTOBER 31st". */
 export function parseDay(text) {
-  const s = clean(text);
+  // "Thursday, December 31st (New Year's Eve)": the note in brackets isn't part of the date.
+  const s = clean(text).replace(/(\d(?:st|nd|rd|th)?|day)\s*\([^)]*\)\W*$/i, '$1');
   if (!s || s.length > 48) return null;
   const plain = /^\W*day\s*(\d+)\W*$/i.exec(s);
   if (plain) return { label: s, weekday: null, month: null, dom: null, year: null };
@@ -108,13 +109,21 @@ export function resolveDate(day, hintYear, today = new Date()) {
 const LEVEL_RE = /\b(all levels?|level\s*\d(?:\s*(?:[-&+/]|and|to)\s*\d)?\+?|beginners?|newcomers?|novice|intermediate|advanced|all[- ]?stars?|champions?|masters)\b/gi;
 const FILLER_RE = /\bopen for\s+private|\bprivate lessons?\b|^\W*(?:ballroom|room)?\s*closed\W*$/i;
 
+// A level in brackets after a class name: "Whips (WCS Level 1)", "Styling (All Levels)".
+const CLASS_LEVEL_RE = /\(((?:(?:wcs|cs)\b[\s,\-–]*)+[^)]*|all levels?|level\s[^)]*)\)/i;
+
+const COMP_RE = /\bjack\s*(&|and|n|'n')\s*jill|\bstrictly\b|\bprelims?\b|\b(semi-?)?finals?\b|\bsemis\b|\broutines?\b(?! intensive)|\bcompetitions?\b|\bcompetitors\b|\bawards?\b|\brising star\b|\btournament\b|\binvitational\b/i;
+
 export function categorize(title, details) {
   const all = [title, ...details].join(' ');
+  if (/^\W*(?:ballroom|room)?\s*(?:closed|cleaning)\W*$/i.test(title)) return 'filler';
   if (FILLER_RE.test(all)) return 'filler';
   if (/\bregistration\b|\bcut ?-?off\b|\bmeeting\b|\bdoors open\b|\bcheck-?in\b/i.test(all)) return 'info';
+  if (CLASS_LEVEL_RE.test(title)) return 'workshop';
+  if (COMP_RE.test(title)) return 'comp';
   if (/\b(workshops?|intensive|master ?class|class|seminar|lesson|panel|lecture|bootcamp|training|keynote|session)\b/i.test(all)) return 'workshop';
   if (details.some(d => /^\W*(all levels?|level\s*\d.*|beginners?|intermediate|advanced)\W*$/i.test(d) || /\b(only|exclusive)\W*$/i.test(d))) return 'workshop';
-  if (/\bjack\s*(&|and|n|'n')\s*jill|\bstrictly\b|\bprelims?\b|\b(semi-?)?finals?\b|\bsemis\b|\broutines?\b|\bcompetitions?\b|\bcompetitors\b|\bawards?\b|\brising star\b|\btournament\b|\binvitational\b/i.test(all)) return 'comp';
+  if (COMP_RE.test(all)) return 'comp';
   if (/\bsocial\b|\bparty\b|\breception\b|\bdancing\b|\bwarm-?\s?up\b|\bmeet-?up\b|\bmixer\b|\bceremon(y|ies)\b|\bhikers?\b|\bdinner\b|\blunch\b|\bbreakfast\b/i.test(all)) return 'social';
   return 'other';
 }
@@ -126,6 +135,11 @@ function tagsFor(title, details) {
     const found = d.match(LEVEL_RE);
     if (!found || clean(d.replace(LEVEL_RE, '').replace(/\b(wsdc|only|exclusive|and|for|to)\b|\W/gi, '')).length > 0) continue;
     if (/\bwsdc\b/i.test(d) || found.length === 1) tags.add(niceLevel(d));
+  }
+  const inTitle = CLASS_LEVEL_RE.exec(title);
+  if (inTitle) {
+    const lv = clean(inTitle[1].replace(/\b(wcs|cs)\b[\s,\-–]*/gi, '').replace(/^level (?!\d)/i, ''));
+    if (lv) tags.add(/^all levels?$/i.test(lv) ? 'All Levels' : lv);
   }
   const all = [title, ...details].join(' ');
   if (/\badded cost\b|\bextra (cost|fee)\b/i.test(all)) tags.add('Added cost');
@@ -170,15 +184,21 @@ function makeItem(lines, ctx) {
   for (let i = 0; i < lines.length; i++) {
     const t = parseTime(lines[i].text);
     if (!t || (t.end === null && !(i === 0 && t.index < 3) && start !== null)) continue;
+    // "Rehearsal (5:30 PM - 6:00 PM)" further down times one part of the slot, not all of it.
+    if (i > 0 && start !== null && lines[i].text[t.index - 1] === '(') continue;
     start = t.start; end = t.end;
     const rest = tidy(lines[i].text.slice(0, t.index) + ' ' + lines[i].text.slice(t.index + t.length));
     if (rest) lines[i] = { ...lines[i], text: rest };
     else if (lines.length > 1) lines.splice(i, 1);
     break;
   }
+  // "Open Dancing (till 4 AM)" says when it really ends.
+  const till = start !== null && /\b(?:un)?till?\s+(.*)$/i.exec(lines[0].text);
+  const stop = till && parseTime(till[1]);
+  if (stop && stop.index === 0 && stop.end === null) { end = stop.start; while (end <= start) end += 1440; if (end - start > 720) end = ctx.end ?? null; }
   let { title, details } = splitTitle(lines);
   let cat = categorize(title, details);
-  if (cat === 'filler') { title = [title, ...details].join(' '); details = []; }
+  if (cat === 'filler' && !/\b(closed|cleaning)\W*$/i.test(title)) { title = [title, ...details].join(' '); details = []; }
   if (cat === 'other' && start === null) cat = 'info';
   if (!/[\p{L}\p{N}]{2}/u.test(title) || /^[ap]\.?m\.?$/i.test(title)) return null;
   return { start, end, title, details, room: ctx.room || '', cat, tags: tagsFor(title, details) };
@@ -364,7 +384,12 @@ function matrixToItems(g, ctx) {
   const openEnded = timeRows.filter(r => rowTime[r].end === null).length > timeRows.length * 0.7;
   const nextStart = r => {
     const n = timeRows.find(x => x > r);
-    if (n === undefined || rowDay[n] !== rowDay[r]) return null;
+    if (n === undefined || rowDay[n] !== rowDay[r]) {
+      // Last slot of the day: when the rows run at a steady pace, assume it keeps that pace.
+      const last = timeRows.filter(x => x <= r && rowDay[x] === rowDay[r]).slice(-4).map(x => rowTime[x].start);
+      const steps = last.slice(1).map((v, i) => (v - last[i] + 1440) % 1440);
+      return steps.length === 3 && steps[0] <= 60 && steps.every(v => v === steps[0]) ? rowTime[r].start + steps[0] : null;
+    }
     let s = rowTime[n].start;
     if (s <= rowTime[r].start) s += 1440;
     return s - rowTime[r].start < 360 ? s : null;

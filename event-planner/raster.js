@@ -74,7 +74,9 @@ export function analyse(canvas) {
   const img = toGray(canvas), { w, h } = img;
   const { H, V } = edgeMaps(img);
   const tol = Math.max(3, Math.round(w / 300));
-  const ys = findLines(H, w, h, true, w * 0.1, tol);
+  const solidH = longRuns(H, w, h, true, w * 0.02), solidV = longRuns(V, w, h, false, w * 0.012);
+  // Rules between half-hour rows often cross only the narrow time column, so short ones count too.
+  const ys = findLines(solidH, w, h, true, w * 0.03, tol);
   const xs = findLines(V, w, h, false, w * 0.04, tol);
   // Cells cut off by a page break have side borders that run on past the last horizontal line.
   if (ys.pos.length && xs.hi > 0) {
@@ -95,7 +97,7 @@ export function analyse(canvas) {
     }
     return tot > 0 && hit / tot >= cover;
   };
-  return { w, h, tol, xs: xs.pos, ys: ys.pos, hLine: side(longRuns(H, w, h, true, w * 0.02), true, COVER), vLine: side(longRuns(V, w, h, false, w * 0.012), false, 0.85) };
+  return { w, h, tol, xs: xs.pos, ys: ys.pos, hLine: side(solidH, true, COVER), vLine: side(solidV, false, 0.85) };
 }
 
 /** Estimates tilt in degrees by finding the rotation that makes table lines sharpest. */
@@ -193,11 +195,11 @@ export function wordsToLines(words, part) {
     ws.forEach((w, i) => { text += (i && w.x0 - ws[i - 1].x1 > h * 0.15 && !/\s$/.test(text) ? ' ' : '') + w.text; });
     text = text.replace(/\s+/g, ' ').trim();
     const x0 = ws[0].x0, x1 = Math.max(...ws.map(w => w.x1));
-    return { text, x0, x1, h, font: ws[0].font };
+    return { text, x0, x1, h, font: ws[0].font, words: ws };
   }).filter(l => l.text);
   const first = out[0]?.font;
   return out.map((l, i) => {
-    const r = { text: l.text };
+    const r = { text: l.text, words: l.words };
     if (first !== undefined) r.bold = l.font === first;
     const p = out[i - 1];
     if (p && part && l.font === p.font) {
@@ -230,4 +232,22 @@ export function splitByGaps(cell, words, xs, pageWidth) {
     const p = { ...part, x0: edges[i].x, x1: e.x };
     return { ...cell, c: edges[i].c, cs: e.c - edges[i].c, parts: [p], lines: wordsToLines(ws.filter(w => w.x0 >= p.x0 && w.x0 < p.x1), p) };
   });
+}
+
+/**
+ * Room names and the day can share one solid band with no rule between them. Gives each line of such
+ * a full-width cell its own row, so the day is recognised and the rooms are split into columns.
+ */
+export function splitBands(grid, pageWidthOf, isDay) {
+  for (const cell of [...grid.cells].sort((a, b) => b.r - a.r)) {
+    if (cell.cs < grid.cols || cell.parts.length > 1 || cell.lines.length < 2 || !cell.lines.some(l => isDay(l.text))) continue;
+    const n = cell.lines.length, extra = Math.max(0, n - cell.rs);
+    for (const c of grid.cells) if (c.r > cell.r) c.r += extra;
+    const rows = cell.lines.flatMap((l, i) => {
+      const one = { ...cell, r: cell.r + i, rs: i === n - 1 ? cell.rs + extra - i : 1, lines: [l] };
+      return (!isDay(l.text) && splitByGaps(one, l.words, grid.xs, pageWidthOf(cell.parts[0].page))) || [one];
+    });
+    grid.cells.splice(grid.cells.indexOf(cell), 1, ...rows);
+    grid.rows += extra;
+  }
 }
